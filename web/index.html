@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="使用统一置信度，批量计算多组二项试验的成功概率下限。">
+  <title>成功概率下限计算器</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./reliability.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <h1>成功概率下限计算器</h1>
+    <p>输入各组二项试验的总数和成功次数，计算单次成功概率的单侧置信下限。</p>
+  </header>
+
+  <form id="batch-form" novalidate>
+    <div class="confidence-line">
+      <label for="confidence">置信度</label>
+      <span class="percent-field">
+        <span class="confidence-control">
+          <input type="number" id="confidence" value="80" step="any" inputmode="decimal" aria-describedby="confidence-note confidence-error" required>
+          <span class="confidence-steps">
+            <button type="button" data-confidence-step="10" aria-label="增加 10 个百分点" title="增加 10 个百分点"></button>
+            <button type="button" data-confidence-step="-10" aria-label="减少 10 个百分点" title="减少 10 个百分点"></button>
+          </span>
+        </span>
+        <span>%</span>
+      </span>
+      <span id="confidence-note">所有试验组共用</span>
+    </div>
+    <p id="confidence-error" role="status" class="error"></p>
+
+    <section aria-labelledby="worksheet-title">
+      <div class="table-heading">
+        <h2 id="worksheet-title">试验数据 <span id="group-count" class="subtle"></span></h2>
+        <button type="button" id="paste-open">粘贴数据</button>
+      </div>
+      <div class="sheet">
+        <table aria-labelledby="worksheet-title">
+          <thead><tr><th scope="col">组名</th><th scope="col">试验总数</th><th scope="col">成功次数</th><th scope="col">观测成功率</th><th scope="col">成功概率下限</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
+          <tbody id="group-rows"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <div><button type="button" id="add-group"><span aria-hidden="true">＋</span> 添加分组</button><button type="button" id="load-example" class="plain">恢复示例</button></div>
+        <button type="submit" class="primary">计算全部</button>
+      </div>
+      <p id="form-message" role="status"></p>
+    </section>
+  </form>
+
+  <noscript>请启用 JavaScript 以使用计算器。</noscript>
+</main>
+
+<template id="group-template">
+  <tr class="edit-row">
+    <td class="name-cell"><input type="text" data-field="name" aria-label="组名" autocomplete="off"></td>
+    <td class="count-cell" data-label="试验总数"><input type="number" inputmode="numeric" min="1" step="1" data-field="total" required></td>
+    <td class="count-cell" data-label="成功次数"><input type="number" inputmode="numeric" min="0" step="1" data-field="successes" required><small class="row-error"></small></td>
+    <td class="observed-cell" data-label="观测成功率"><output class="observed-output" aria-live="off">—</output></td>
+    <td class="bound-cell" data-label="成功概率下限"><output class="bound-output" aria-live="off">—</output></td>
+    <td class="remove-cell"><button type="button" data-remove class="remove">删除</button></td>
+  </tr>
+</template>
+
+<dialog id="paste-dialog" aria-labelledby="paste-title" aria-describedby="paste-guide">
+  <h2 id="paste-title">粘贴试验数据</h2>
+  <p id="paste-guide">每行一组，按「试验总数、成功次数」排列，首列可加组名。支持直接粘贴 Excel 单元格或逗号分隔的文本。新组使用页面上设置的置信度。</p>
+  <label for="paste-text">试验数据</label>
+  <textarea id="paste-text" rows="6" spellcheck="false" placeholder="批次甲,50,49&#10;批次乙,100,96" aria-describedby="paste-error"></textarea>
+  <p id="paste-error" class="error" role="alert"></p>
+  <div class="dialog-actions"><button id="paste-cancel" type="button">取消</button><button id="paste-apply" class="primary" type="button">追加分组</button></div>
+</dialog>
+</body>
+</html>
