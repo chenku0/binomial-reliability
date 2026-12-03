@@ -10,6 +10,9 @@
   const pasteText = byId("paste-text");
   const pasteError = byId("paste-error");
   const confidenceInput = byId("confidence");
+  const form = byId("batch-form");
+  const keyboardGuide = byId("keyboard-guide");
+  const navigationHint = keyboardGuide.textContent;
   const stepButtons = document.querySelectorAll("[data-confidence-step]");
   const stepper = document.createElement("input");
   stepper.type = "number";
@@ -203,10 +206,69 @@
   for (const button of stepButtons) {
     button.addEventListener("click", () => stepConfidence(Number(button.dataset.confidenceStep)));
   }
-  confidenceInput.addEventListener("keydown", event => {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-    event.preventDefault();
-    stepConfidence(event.key === "ArrowUp" ? 10 : -10);
+  let confidenceColumn = "name";
+
+  function adjacentField(field, key) {
+    if (field === confidenceInput) {
+      return key === "ArrowDown" ? rows.querySelector(`[data-field="${confidenceColumn}"]`) : null;
+    }
+    const cell = field.closest("td");
+    if (key === "ArrowLeft") return cell.previousElementSibling?.querySelector("[data-field]");
+    if (key === "ArrowRight") return cell.nextElementSibling?.querySelector("[data-field]");
+
+    const row = cell.parentElement;
+    const nextRow = key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (nextRow) return nextRow.querySelector(`[data-field="${field.dataset.field}"]`);
+    if (key === "ArrowUp") {
+      confidenceColumn = field.dataset.field;
+      return confidenceInput;
+    }
+    return null;
+  }
+
+  function endFieldEdit(field) {
+    delete field.dataset.editing;
+    keyboardGuide.textContent = navigationHint;
+  }
+
+  form.addEventListener("focusout", event => {
+    if (event.target.hasAttribute("data-editing")) endFieldEdit(event.target);
+    if (event.target === confidenceInput) confidenceColumn = "name";
+  });
+
+  form.addEventListener("keydown", event => {
+    const field = event.target;
+    if (!field.matches("#confidence, input[data-field]") || event.isComposing || event.keyCode === 229 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    if (field.hasAttribute("data-editing")) {
+      if (event.key === "Enter" || event.key === "Escape") {
+        event.preventDefault();
+        if (!event.repeat) {
+          endFieldEdit(field);
+          field.select();
+        }
+      } else if (field === confidenceInput && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        stepConfidence(event.key === "ArrowUp" ? 10 : -10);
+      }
+      return;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (event.repeat) return;
+      field.dataset.editing = "";
+      keyboardGuide.textContent = "正在编辑当前内容，按 Enter 或 Esc 返回方向键导航。";
+      if (field.type === "text") field.setSelectionRange(field.value.length, field.value.length);
+    } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+      event.preventDefault();
+      const next = adjacentField(field, event.key);
+      if (next) {
+        next.focus();
+        next.select();
+      }
+    }
   });
 
   rows.addEventListener("input", event => {
@@ -267,7 +329,7 @@
     (next?.querySelector("[data-remove]") || byId("add-group")).focus();
   });
 
-  byId("batch-form").addEventListener("submit", event => {
+  form.addEventListener("submit", event => {
     event.preventDefault();
     readConfidence();
     let invalid = 0;

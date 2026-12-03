@@ -22,7 +22,7 @@
       <label for="confidence">置信度</label>
       <span class="percent-field">
         <span class="confidence-control">
-          <input type="number" id="confidence" value="80" step="any" inputmode="decimal" aria-describedby="confidence-note confidence-error" required>
+          <input type="number" id="confidence" value="80" step="any" inputmode="decimal" aria-describedby="confidence-note keyboard-guide confidence-error" required>
           <span class="confidence-steps">
             <button type="button" data-confidence-step="10" aria-label="增加 10 个百分点" title="增加 10 个百分点"></button>
             <button type="button" data-confidence-step="-10" aria-label="减少 10 个百分点" title="减少 10 个百分点"></button>
@@ -33,6 +33,7 @@
       <span id="confidence-note">所有试验组共用</span>
     </div>
     <p id="confidence-error" role="status" class="error"></p>
+    <p id="keyboard-guide" role="status">方向键切换输入框，Enter 编辑当前内容。</p>
 
     <section aria-labelledby="worksheet-title">
       <div class="table-heading">

@@ -45,6 +45,8 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { margin: 0; 
 .confidence-steps button:focus-visible { outline-offset: -2px; }
 .percent-field > span { color: var(--muted); }
 #confidence-note, .subtle, .update-note, #form-message { color: var(--muted); font-size: .875rem; }
+#keyboard-guide { margin-top: 6px; color: var(--muted); font-size: .875rem; }
+input[data-editing]:focus { outline-color: var(--green); background: #f4f8f5; }
 #confidence-error, .row-error, #paste-error { color: #9d4034; font-size: .84rem; }
 #confidence-error:not(:empty), #paste-error:not(:empty) { margin-top: 5px; }
 .table-heading { display: flex; align-items: center; justify-content: space-between; margin-block: 24px 10px; }
