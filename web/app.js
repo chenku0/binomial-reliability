@@ -5,6 +5,7 @@
   const rows = byId("group-rows");
   const template = byId("group-template");
   const message = byId("form-message");
+  const restoreButton = byId("load-example");
   const pasteDialog = byId("paste-dialog");
   const pasteText = byId("paste-text");
   const pasteError = byId("paste-error");
@@ -20,8 +21,10 @@
     {name: "试验 B", total: 80, successes: 72},
     {name: "试验 C", total: 120, successes: 96},
   ];
-  const groups = new Map();
+  let groups = new Map();
   let serial = 0;
+  let showingExamples = false;
+  let previousWorksheet = null;
 
   function suggestedName(index) {
     let letters = "";
@@ -39,7 +42,7 @@
   }
 
   function formatPercent(ratio) {
-    return (ratio * 100).toFixed(2) + "%";
+    return (ratio * 100).toFixed(4) + "%";
   }
 
   function parsePercent(raw) {
@@ -77,9 +80,11 @@
   function evaluate(values) {
     const total = countValue(values.total), successes = countValue(values.successes);
     const errors = {};
-    if (total === null || total < 1) errors.total = "试验总数须为正整数。";
-    if (successes === null) errors.successes = "成功次数须为非负整数。";
-    else if (total !== null && successes > total) errors.successes = "成功次数不能超过试验总数。";
+    if (values.total === "") errors.total = "请填写试验总数。";
+    else if (total === null || total < 1) errors.total = "试验总数须为正整数。";
+    if (values.successes === "") errors.successes = "请填写成功次数。";
+    else if (successes === null) errors.successes = "成功次数须为非负整数。";
+    else if (total > 0 && successes > total) errors.successes = "成功次数不能超过试验总数。";
     let bound = null;
     if (confidence !== null && !Object.keys(errors).length) {
       try {
@@ -93,12 +98,11 @@
     return {total, successes, bound, errors};
   }
 
-  function updateGroup(group, showErrors = group.showErrors) {
-    group.showErrors = showErrors;
-    const {fields, row} = group;
-    const values = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value.trim()]));
+  function updateGroup(group, checkAll = false) {
+    const {fields, row, errorNotes} = group;
+    const values = Object.fromEntries(Object.entries(fields).map(([key, field]) =>
+      [key, field.validity.badInput ? null : field.value.trim()]));
     const {total, successes, bound, errors} = evaluate(values);
-    const error = Object.values(errors).join(" ");
     const name = values.name || group.defaultName;
     group.name = name;
     const observedOutput = row.querySelector(".observed-output");
@@ -108,9 +112,13 @@
     boundOutput.value = bound === null ? "—" : formatPercent(bound);
     observedOutput.setAttribute("aria-label", name + "的观测成功率");
     boundOutput.setAttribute("aria-label", name + "的成功概率下限");
-    row.querySelector(".row-error").textContent = showErrors ? error : "";
     for (const [key, field] of Object.entries(fields)) {
-      field.setAttribute("aria-invalid", String(Boolean(showErrors && errors[key])));
+      if (errorNotes[key]) {
+        if (checkAll) group.checkedFields.add(key);
+        const error = group.checkedFields.has(key) && errors[key];
+        errorNotes[key].textContent = error || "";
+        field.setAttribute("aria-invalid", String(Boolean(error)));
+      }
       field.setAttribute("aria-label", key === "name" ? group.defaultName + " 的组名" : name + " 的" + labels[key]);
     }
     const remove = row.querySelector("[data-remove]");
@@ -124,25 +132,36 @@
     const id = "group-" + serial, defaultName = suggestedName(serial);
     const row = template.content.querySelector(".edit-row").cloneNode(true);
     row.dataset.id = id;
-    row.querySelector(".row-error").id = id + "-error";
     const fields = {};
+    const errorNotes = {};
     for (const field of row.querySelectorAll("[data-field]")) {
       const key = field.dataset.field;
       fields[key] = field;
       field.id = id + "-" + key;
       field.value = values[key] ?? "";
       if (key === "name") field.placeholder = defaultName;
-      else field.setAttribute("aria-describedby", id + "-error");
+      else {
+        const note = field.parentElement.querySelector(".row-error");
+        note.id = field.id + "-error";
+        errorNotes[key] = note;
+        field.setAttribute("aria-describedby", note.id);
+      }
     }
-    const group = {row, fields, defaultName, showErrors: false};
+    const group = {row, fields, defaultName, errorNotes, checkedFields: new Set()};
     groups.set(id, group);
     updateGroup(group, false);
     destination.append(row);
     return group;
   }
 
+  function updateWorksheetActions() {
+    byId("group-count").textContent = groups.size + (showingExamples ? " 组示例" : " 组");
+    restoreButton.textContent = previousWorksheet ? "撤销恢复示例" : "恢复示例";
+    restoreButton.disabled = !previousWorksheet && showingExamples && confidenceInput.value === confidenceInput.defaultValue;
+  }
+
   function updateGroupList() {
-    byId("group-count").textContent = groups.size + " 组";
+    updateWorksheetActions();
     const empty = rows.querySelector(".editor-empty");
     if (!groups.size && !empty) {
       const placeholder = document.createElement("tr");
@@ -156,17 +175,26 @@
     }
   }
 
+  function groupsChanged() {
+    showingExamples = false;
+    previousWorksheet = null;
+    updateGroupList();
+  }
+
   function loadExamples() {
+    showingExamples = true;
     confidenceInput.value = confidenceInput.defaultValue;
     readConfidence();
     rows.replaceChildren();
-    groups.clear();
+    groups = new Map();
     serial = 0;
     for (const example of examples) addGroup(example);
     updateGroupList();
   }
 
   confidenceInput.addEventListener("input", () => {
+    previousWorksheet = null;
+    updateWorksheetActions();
     readConfidence();
     for (const group of groups.values()) updateGroup(group);
     message.textContent = "";
@@ -184,13 +212,44 @@
   rows.addEventListener("input", event => {
     const row = event.target.closest(".edit-row");
     if (!row || !event.target.matches("[data-field]")) return;
-    updateGroup(groups.get(row.dataset.id), true);
+    if (showingExamples) groupsChanged();
+    const group = groups.get(row.dataset.id);
+    const field = event.target;
+    if (field.value === "" && !field.validity.badInput) group.checkedFields.delete(field.dataset.field);
+    updateGroup(group);
     message.textContent = "";
+  });
+
+  // Showing an error can move the button underneath a pressed pointer before it receives a click.
+  let pointerDown = false;
+  let pendingBlurGroup = null;
+  document.addEventListener("pointerdown", () => { pointerDown = true; }, true);
+  function finishPointer() {
+    pointerDown = false;
+    const group = pendingBlurGroup;
+    pendingBlurGroup = null;
+    if (group) setTimeout(() => { if (group.row.isConnected) updateGroup(group); }, 0);
+  }
+  document.addEventListener("pointerup", finishPointer, true);
+  document.addEventListener("pointercancel", finishPointer, true);
+  window.addEventListener("blur", finishPointer);
+
+  rows.addEventListener("focusout", event => {
+    const field = event.target;
+    const key = field.dataset.field;
+    if (key !== "total" && key !== "successes") return;
+    const group = groups.get(field.closest(".edit-row").dataset.id);
+    if (!group || (field.value === "" && !field.validity.badInput)) return;
+    group.checkedFields.add(key);
+    // A change to the total can invalidate an existing success count.
+    if (key === "total" && group.fields.successes.value !== "") group.checkedFields.add("successes");
+    if (pointerDown) pendingBlurGroup = group;
+    else updateGroup(group);
   });
 
   byId("add-group").addEventListener("click", () => {
     const group = addGroup({});
-    updateGroupList();
+    groupsChanged();
     message.textContent = "";
     group.fields.total.focus();
   });
@@ -203,7 +262,7 @@
     const name = groups.get(row.dataset.id).name;
     groups.delete(row.dataset.id);
     row.remove();
-    updateGroupList();
+    groupsChanged();
     message.textContent = "已删除" + name + "。";
     (next?.querySelector("[data-remove]") || byId("add-group")).focus();
   });
@@ -222,16 +281,34 @@
       message.textContent = "请先添加一组试验。";
       byId("add-group").focus();
     } else if (invalid) {
-      message.textContent = "已计算 " + (groups.size - invalid) + " 组，另有 " + invalid + " 组需要修改。";
+      message.textContent = "已检查 " + groups.size + " 组，其中 " + invalid + " 组需要修改。";
       rows.querySelector('[aria-invalid="true"]')?.focus();
     } else {
-      message.textContent = "已计算全部 " + groups.size + " 组。";
+      message.textContent = "全部 " + groups.size + " 组均已通过检查。";
     }
   });
 
-  byId("load-example").addEventListener("click", () => {
+  restoreButton.addEventListener("click", () => {
+    if (previousWorksheet) {
+      ({groups, serial, showingExamples} = previousWorksheet);
+      confidenceInput.value = previousWorksheet.confidenceValue;
+      previousWorksheet = null;
+      readConfidence();
+      rows.replaceChildren();
+      const fragment = document.createDocumentFragment();
+      for (const group of groups.values()) {
+        updateGroup(group);
+        fragment.append(group.row);
+      }
+      rows.append(fragment);
+      updateGroupList();
+      message.textContent = "已撤销，回到原来的 " + groups.size + " 组数据。";
+      return;
+    }
+
+    previousWorksheet = {groups, serial, showingExamples, confidenceValue: confidenceInput.value};
     loadExamples();
-    message.textContent = "已恢复三组示例。";
+    message.textContent = "原有 " + previousWorksheet.groups.size + " 组数据已替换为 3 组示例，置信度为 " + confidenceInput.value + "%。";
   });
 
   // Each input line is one group. Preserve empty spreadsheet cells and quoted group names.
@@ -320,6 +397,7 @@
 
   byId("paste-open").addEventListener("click", () => {
     pasteError.textContent = "";
+    byId("paste-apply").textContent = showingExamples ? "替换示例并导入" : groups.size ? "追加分组" : "导入分组";
     pasteDialog.showModal();
     pasteText.focus();
   });
@@ -335,11 +413,18 @@
       pasteText.focus();
       return;
     }
+    const replaceExamples = showingExamples;
+    const append = !replaceExamples && groups.size > 0;
+    if (replaceExamples) {
+      groups.clear();
+      rows.replaceChildren();
+      serial = 0;
+    }
     const fragment = document.createDocumentFragment();
     for (const values of imported) addGroup(values, fragment);
     rows.append(fragment);
-    updateGroupList();
-    message.textContent = "已追加 " + imported.length + " 组。";
+    groupsChanged();
+    message.textContent = (replaceExamples ? "已替换示例，导入 " : append ? "已追加 " : "已导入 ") + imported.length + " 组。";
     pasteText.value = "";
     pasteDialog.close();
   });

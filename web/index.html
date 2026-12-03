@@ -36,7 +36,10 @@
 
     <section aria-labelledby="worksheet-title">
       <div class="table-heading">
-        <h2 id="worksheet-title">试验数据 <span id="group-count" class="subtle"></span></h2>
+        <div>
+          <h2 id="worksheet-title">试验数据 <span id="group-count" class="subtle"></span></h2>
+          <span class="update-note">结果随输入自动更新</span>
+        </div>
         <button type="button" id="paste-open">粘贴数据</button>
       </div>
       <div class="sheet">
@@ -47,7 +50,7 @@
       </div>
       <div class="actions">
         <div><button type="button" id="add-group"><span aria-hidden="true">＋</span> 添加分组</button><button type="button" id="load-example" class="plain">恢复示例</button></div>
-        <button type="submit" class="primary">计算全部</button>
+        <button type="submit" class="primary">检查全部数据</button>
       </div>
       <p id="form-message" role="status"></p>
     </section>
@@ -59,7 +62,7 @@
 <template id="group-template">
   <tr class="edit-row">
     <td class="name-cell"><input type="text" data-field="name" aria-label="组名" autocomplete="off"></td>
-    <td class="count-cell" data-label="试验总数"><input type="number" inputmode="numeric" min="1" step="1" data-field="total" required></td>
+    <td class="count-cell" data-label="试验总数"><input type="number" inputmode="numeric" min="1" step="1" data-field="total" required><small class="row-error"></small></td>
     <td class="count-cell" data-label="成功次数"><input type="number" inputmode="numeric" min="0" step="1" data-field="successes" required><small class="row-error"></small></td>
     <td class="observed-cell" data-label="观测成功率"><output class="observed-output" aria-live="off">—</output></td>
     <td class="bound-cell" data-label="成功概率下限"><output class="bound-output" aria-live="off">—</output></td>
