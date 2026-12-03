@@ -54,6 +54,7 @@ input[data-editing]:focus { outline-color: var(--green); background: #f4f8f5; }
 .sheet { border-block: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th { font-weight: 550; font-size: .875rem; color: #49524d; background: #f4f5f4; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+#bound-confidence { display: block; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
 td { padding: 9px 12px; vertical-align: middle; }
 tr + tr td { border-top: 1px solid #e7eae7; }
 .name-cell { width: 23%; }
@@ -68,11 +69,12 @@ tr + tr td { border-top: 1px solid #e7eae7; }
 .editor-empty { color: var(--muted); padding: 18px 12px; }
 .actions, .actions > div, .dialog-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .actions { justify-content: space-between; margin-top: 13px; }
+.result-actions { margin-inline-start: auto; }
 #form-message:not(:empty) { margin-top: 8px; }
 form { margin-bottom: 28px; }
 dialog { width: min(480px, calc(100% - 30px)); border: 1px solid #b9c1bc; border-radius: 6px; padding: 20px; }
 dialog::backdrop { background: #20282466; }
-#paste-guide { margin-block: 10px 14px; font-size: .94rem; line-height: 1.75; color: #47524c; }
+#paste-guide, #copy-guide { margin-block: 10px 14px; font-size: .94rem; line-height: 1.75; color: #47524c; }
 dialog label { font-size: .9rem; font-weight: 550; }
 textarea { resize: vertical; padding: 8px; width: 100%; margin-top: 5px; }
 .dialog-actions { justify-content: flex-end; margin-top: 14px; }
@@ -91,7 +93,7 @@ textarea { resize: vertical; padding: 8px; width: 100%; margin-top: 5px; }
   .remove-cell { grid-column: 2; grid-row: 1; justify-self: end; }
   .count-cell { grid-row: 2; }
   td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .79rem; margin-bottom: 2px; }
-  .observed-cell, .bound-cell { grid-row: 3; }
+  .edit-row .observed-cell, .edit-row .bound-cell { grid-row: 3; display: flex; flex-direction: column; justify-content: space-between; white-space: normal; overflow-wrap: anywhere; }
   .actions { gap: 10px; }
   .actions > div { gap: 6px; }
   .plain { padding-inline: .3rem; }

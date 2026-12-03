@@ -47,13 +47,28 @@
       </div>
       <div class="sheet">
         <table aria-labelledby="worksheet-title">
-          <thead><tr><th scope="col">组名</th><th scope="col">试验总数</th><th scope="col">成功次数</th><th scope="col">成功比例</th><th scope="col">成功概率下限</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">组名</th>
+              <th scope="col">试验总数</th>
+              <th scope="col">成功次数</th>
+              <th scope="col" id="observed-heading">观测成功比例</th>
+              <th scope="col" id="bound-heading">成功概率下限<span id="bound-confidence"></span></th>
+              <th scope="col"><span class="sr-only">操作</span></th>
+            </tr>
+          </thead>
           <tbody id="group-rows"></tbody>
         </table>
       </div>
       <div class="actions">
-        <div><button type="button" id="add-group"><span aria-hidden="true">＋</span> 添加分组</button><button type="button" id="load-example" class="plain">恢复示例</button></div>
-        <button type="submit" class="primary">检查全部数据</button>
+        <div>
+          <button type="button" id="add-group"><span aria-hidden="true">＋</span> <span id="add-group-label">开始录入</span></button>
+          <button type="button" id="load-example" class="plain">恢复示例</button>
+        </div>
+        <div class="result-actions">
+          <button type="submit">检查全部数据</button>
+          <button type="button" id="copy-results" class="primary">复制结果</button>
+        </div>
       </div>
       <p id="form-message" role="status"></p>
     </section>
@@ -67,8 +82,8 @@
     <td class="name-cell"><input type="text" data-field="name" aria-label="组名" autocomplete="off"></td>
     <td class="count-cell" data-label="试验总数"><input type="number" inputmode="numeric" min="1" step="1" data-field="total" required><small class="row-error"></small></td>
     <td class="count-cell" data-label="成功次数"><input type="number" inputmode="numeric" min="0" step="1" data-field="successes" required><small class="row-error"></small></td>
-    <td class="observed-cell" data-label="成功比例"><output class="observed-output" aria-live="off">—</output></td>
-    <td class="bound-cell" data-label="成功概率下限"><output class="bound-output" aria-live="off">—</output></td>
+    <td class="observed-cell"><output class="observed-output" aria-live="off">—</output></td>
+    <td class="bound-cell"><output class="bound-output" aria-live="off">—</output></td>
     <td class="remove-cell"><button type="button" data-remove class="remove">删除</button></td>
   </tr>
 </template>
@@ -80,6 +95,12 @@
   <textarea id="paste-text" rows="6" spellcheck="false" placeholder="批次甲,50,49&#10;批次乙,100,96" aria-describedby="paste-error"></textarea>
   <p id="paste-error" class="error" role="alert"></p>
   <div class="dialog-actions"><button id="paste-cancel" type="button">取消</button><button id="paste-apply" class="primary" type="button">追加分组</button></div>
+</dialog>
+<dialog id="copy-dialog" aria-labelledby="copy-title" aria-describedby="copy-guide">
+  <h2 id="copy-title">复制结果</h2>
+  <p id="copy-guide">浏览器未能自动复制。请复制下方已选中的表格，可直接粘贴到 Excel。</p>
+  <textarea id="copy-text" aria-label="试验结果" rows="6" readonly></textarea>
+  <div class="dialog-actions"><button type="button" id="copy-close">关闭</button></div>
 </dialog>
 </body>
 </html>

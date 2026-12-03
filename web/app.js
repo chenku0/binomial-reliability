@@ -6,10 +6,13 @@
   const template = byId("group-template");
   const message = byId("form-message");
   const restoreButton = byId("load-example");
+  const copyButton = byId("copy-results");
   const pasteDialog = byId("paste-dialog");
   const pasteText = byId("paste-text");
   const pasteError = byId("paste-error");
   const confidenceInput = byId("confidence");
+  const observedHeading = byId("observed-heading");
+  const boundHeading = byId("bound-heading");
   const form = byId("batch-form");
   const keyboardGuide = byId("keyboard-guide");
   const navigationHint = keyboardGuide.textContent;
@@ -44,8 +47,16 @@
     return /^\d+(?:\.0+)?$/.test(value) && Number.isSafeInteger(number) ? number : null;
   }
 
-  function formatPercent(ratio) {
-    return (ratio * 100).toFixed(4) + "%";
+  function formatPercent(ratio, exactEndpoint) {
+    const percent = ratio * 100;
+    const rounded = percent.toFixed(4);
+    if (exactEndpoint || (rounded !== "0.0000" && rounded !== "100.0000")) return rounded + "%";
+
+    // An interior probability can round to an endpoint even in floating-point arithmetic.
+    const detailed = percent.toFixed(7);
+    if (detailed === "0.0000000") return "<0.0000001%";
+    if (detailed === "100.0000000") return ">99.9999999%";
+    return detailed + "%";
   }
 
   function parsePercent(raw) {
@@ -56,6 +67,7 @@
 
   function readConfidence() {
     confidence = parsePercent(confidenceInput.value.trim());
+    byId("bound-confidence").textContent = confidence === null ? "" : "（" + confidence + "% 置信度）";
     confidenceInput.setAttribute("aria-invalid", String(confidence === null));
     byId("confidence-error").textContent = confidence === null ? "请输入大于 0 且小于 100 的置信度（%）。" : "";
     for (const button of stepButtons) {
@@ -111,10 +123,12 @@
     const observedOutput = row.querySelector(".observed-output");
     const boundOutput = row.querySelector(".bound-output");
     const validCounts = total > 0 && successes !== null && successes <= total;
-    observedOutput.value = validCounts ? formatPercent(successes / total) : "—";
-    boundOutput.value = bound === null ? "—" : formatPercent(bound);
-    observedOutput.setAttribute("aria-label", name + "的成功比例");
-    boundOutput.setAttribute("aria-label", name + "的成功概率下限");
+    observedOutput.value = validCounts ? formatPercent(successes / total, successes === 0 || successes === total) : "—";
+    boundOutput.value = bound === null ? "—" : formatPercent(bound, successes === 0);
+    observedOutput.parentElement.dataset.label = observedHeading.textContent;
+    boundOutput.parentElement.dataset.label = boundHeading.textContent;
+    observedOutput.setAttribute("aria-label", name + "的" + observedHeading.textContent);
+    boundOutput.setAttribute("aria-label", name + "的" + boundHeading.textContent);
     for (const [key, field] of Object.entries(fields)) {
       if (errorNotes[key]) {
         if (checkAll) group.checkedFields.add(key);
@@ -159,8 +173,14 @@
 
   function updateWorksheetActions() {
     byId("group-count").textContent = groups.size + (showingExamples ? " 组示例" : " 组");
+    byId("add-group-label").textContent = showingExamples ? "开始录入" : "添加分组";
+    byId("add-group").classList.toggle("primary", showingExamples);
+    copyButton.textContent = showingExamples ? "复制示例结果" : "复制结果";
+    copyButton.classList.toggle("primary", !showingExamples);
+    copyButton.disabled = !groups.size;
     restoreButton.textContent = previousWorksheet ? "撤销恢复示例" : "恢复示例";
-    restoreButton.disabled = !previousWorksheet && showingExamples && confidenceInput.value === confidenceInput.defaultValue;
+    restoreButton.disabled = !previousWorksheet && showingExamples && groups.size === examples.length &&
+      confidenceInput.value === confidenceInput.defaultValue;
   }
 
   function updateGroupList() {
@@ -184,6 +204,15 @@
     updateGroupList();
   }
 
+  function clearRows(keepRow) {
+    for (const [id, group] of groups) {
+      if (group.row === keepRow) continue;
+      group.row.remove();
+      groups.delete(id);
+    }
+    if (!keepRow) serial = 0;
+  }
+
   function loadExamples() {
     showingExamples = true;
     confidenceInput.value = confidenceInput.defaultValue;
@@ -196,7 +225,7 @@
   }
 
   confidenceInput.addEventListener("input", () => {
-    previousWorksheet = null;
+    if (!showingExamples) previousWorksheet = null;
     updateWorksheetActions();
     readConfidence();
     for (const group of groups.values()) updateGroup(group);
@@ -274,12 +303,16 @@
   rows.addEventListener("input", event => {
     const row = event.target.closest(".edit-row");
     if (!row || !event.target.matches("[data-field]")) return;
-    if (showingExamples) groupsChanged();
+    message.textContent = "";
+    if (showingExamples) {
+      clearRows(row);
+      groupsChanged();
+      message.textContent = "已将当前行作为第一组试验数据。";
+    }
     const group = groups.get(row.dataset.id);
     const field = event.target;
     if (field.value === "" && !field.validity.badInput) group.checkedFields.delete(field.dataset.field);
     updateGroup(group);
-    message.textContent = "";
   });
 
   // Showing an error can move the button underneath a pressed pointer before it receives a click.
@@ -310,6 +343,7 @@
   });
 
   byId("add-group").addEventListener("click", () => {
+    if (showingExamples) clearRows();
     const group = addGroup({});
     groupsChanged();
     message.textContent = "";
@@ -324,13 +358,16 @@
     const name = groups.get(row.dataset.id).name;
     groups.delete(row.dataset.id);
     row.remove();
-    groupsChanged();
+    if (showingExamples && !groups.size) {
+      showingExamples = false;
+      serial = 0;
+    }
+    updateGroupList();
     message.textContent = "已删除" + name + "。";
     (next?.querySelector("[data-remove]") || byId("add-group")).focus();
   });
 
-  form.addEventListener("submit", event => {
-    event.preventDefault();
+  function checkWorksheet() {
     readConfidence();
     let invalid = 0;
     for (const group of groups.values()) {
@@ -346,9 +383,50 @@
       message.textContent = "已检查 " + groups.size + " 组，其中 " + invalid + " 组需要修改。";
       rows.querySelector('[aria-invalid="true"]')?.focus();
     } else {
-      message.textContent = "全部 " + groups.size + " 组均已通过检查。";
+      return true;
+    }
+    return false;
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (checkWorksheet()) {
+      message.textContent = "已检查 " + groups.size + " 组，输入均有效。";
     }
   });
+
+  function spreadsheetName(name) {
+    // Keep a group name that resembles a spreadsheet formula as plain text.
+    const value = /^\s*[=+@-]/.test(name) ? "'" + name : name;
+    return /["\t\r\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+  }
+
+  copyButton.addEventListener("click", async () => {
+    if (!checkWorksheet()) return;
+    const records = [
+      ["组名", "试验总数", "成功次数", "置信度", observedHeading.textContent, boundHeading.textContent]
+    ];
+    for (const {name, fields, row} of groups.values()) {
+      records.push([
+        spreadsheetName(name), fields.total.value, fields.successes.value, confidence + "%",
+        row.querySelector(".observed-output").value, row.querySelector(".bound-output").value
+      ]);
+    }
+    const result = records.map(record => record.join("\t")).join("\n");
+    const copied = "已复制 " + groups.size + (showingExamples ? " 组示例结果" : " 组结果");
+    try {
+      await navigator.clipboard.writeText(result);
+      message.textContent = copied + "，可粘贴到 Excel。";
+    } catch {
+      const copyText = byId("copy-text");
+      copyText.value = result;
+      byId("copy-dialog").showModal();
+      copyText.focus();
+      copyText.select();
+    }
+  });
+
+  byId("copy-close").addEventListener("click", () => byId("copy-dialog").close());
 
   restoreButton.addEventListener("click", () => {
     if (previousWorksheet) {
@@ -457,9 +535,16 @@
     return imported;
   }
 
+  function shouldAppendImport() {
+    if (showingExamples || groups.size === 0) return false;
+    if (groups.size > 1) return true;
+    const [group] = groups.values();
+    return Object.values(group.fields).some(field => field.value !== "" || field.validity.badInput);
+  }
+
   byId("paste-open").addEventListener("click", () => {
     pasteError.textContent = "";
-    byId("paste-apply").textContent = showingExamples ? "替换示例并导入" : groups.size ? "追加分组" : "导入分组";
+    byId("paste-apply").textContent = showingExamples ? "替换示例并导入" : shouldAppendImport() ? "追加分组" : "导入分组";
     pasteDialog.showModal();
     pasteText.focus();
   });
@@ -476,12 +561,8 @@
       return;
     }
     const replaceExamples = showingExamples;
-    const append = !replaceExamples && groups.size > 0;
-    if (replaceExamples) {
-      groups.clear();
-      rows.replaceChildren();
-      serial = 0;
-    }
+    const append = shouldAppendImport();
+    if (!append) clearRows();
     const fragment = document.createDocumentFragment();
     for (const values of imported) addGroup(values, fragment);
     rows.append(fragment);
