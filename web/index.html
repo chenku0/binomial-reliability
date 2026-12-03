@@ -14,7 +14,9 @@
 <main>
   <header class="page-head">
     <h1>成功概率下限计算器</h1>
-    <p>输入各组二项试验的总数和成功次数，计算单次成功概率的单侧置信下限。</p>
+    <p>输入各组二项试验的总数和成功次数，计算单次成功概率的单侧置信下限。计算依据见
+      <a href="https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=FDBCF0E69A415C5318AC580A6D5B6873" target="_blank" rel="noopener" title="在新标签页查看国家标准《数据的统计处理和解释 二项分布可靠度单侧置信下限》">GB/T 4087—2009</a>
+      第 4.1 条及附录 B。</p>
   </header>
 
   <form id="batch-form" novalidate>
@@ -45,7 +47,7 @@
       </div>
       <div class="sheet">
         <table aria-labelledby="worksheet-title">
-          <thead><tr><th scope="col">组名</th><th scope="col">试验总数</th><th scope="col">成功次数</th><th scope="col">观测成功率</th><th scope="col">成功概率下限</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
+          <thead><tr><th scope="col">组名</th><th scope="col">试验总数</th><th scope="col">成功次数</th><th scope="col">成功比例</th><th scope="col">成功概率下限</th><th scope="col"><span class="sr-only">操作</span></th></tr></thead>
           <tbody id="group-rows"></tbody>
         </table>
       </div>
@@ -65,7 +67,7 @@
     <td class="name-cell"><input type="text" data-field="name" aria-label="组名" autocomplete="off"></td>
     <td class="count-cell" data-label="试验总数"><input type="number" inputmode="numeric" min="1" step="1" data-field="total" required><small class="row-error"></small></td>
     <td class="count-cell" data-label="成功次数"><input type="number" inputmode="numeric" min="0" step="1" data-field="successes" required><small class="row-error"></small></td>
-    <td class="observed-cell" data-label="观测成功率"><output class="observed-output" aria-live="off">—</output></td>
+    <td class="observed-cell" data-label="成功比例"><output class="observed-output" aria-live="off">—</output></td>
     <td class="bound-cell" data-label="成功概率下限"><output class="bound-output" aria-live="off">—</output></td>
     <td class="remove-cell"><button type="button" data-remove class="remove">删除</button></td>
   </tr>

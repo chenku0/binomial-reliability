@@ -113,7 +113,7 @@
     const validCounts = total > 0 && successes !== null && successes <= total;
     observedOutput.value = validCounts ? formatPercent(successes / total) : "—";
     boundOutput.value = bound === null ? "—" : formatPercent(bound);
-    observedOutput.setAttribute("aria-label", name + "的观测成功率");
+    observedOutput.setAttribute("aria-label", name + "的成功比例");
     boundOutput.setAttribute("aria-label", name + "的成功概率下限");
     for (const [key, field] of Object.entries(fields)) {
       if (errorNotes[key]) {
